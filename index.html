@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Bluetooth Light WiFi Controller</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  --bg-dark:#121212;
+  --bg-light:#f5f5f5;
+  --text-dark:#e0e0e0;
+  --text-light:#212121;
+  --accent:#ff6f61;
+  --glass-bg:rgba(255,255,255,0.12);
+  --glass-border:rgba(255,255,255,0.2);
+}
+body[data-theme="dark"] {
+  --bg:var(--bg-dark);
+  --text:var(--text-dark);
+}
+body[data-theme="light"] {
+  --bg:var(--bg-light);
+  --text:var(--text-light);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+}
+a{color:inherit;text-decoration:none;}
+button{cursor:pointer;border:none;background:transparent;font:inherit;}
+.glass{
+  background:var(--glass-bg);
+  backdrop-filter:blur(22px);
+  -webkit-backdrop-filter:blur(22px);
+  border:1px solid var(--glass-border);
+  border-radius:24px;
+  padding:1rem;
+  transition:all .3s cubic-bezier(.4,0,.2,1);
+}
+.navbar{
+  position:sticky;top:0;z-index:10;
+  display:flex;justify-content:space-between;align-items:center;
+  padding:0.75rem 1rem;
+  background:var(--glass-bg);
+  backdrop-filter:blur(22px);
+}
+.navbar .logo{font-weight:bold;font-size:1.25rem;}
+.navbar .nav-links{display:flex;gap:1rem;}
+.navbar .nav-links button{padding:.5rem 1rem;border-radius:9999px;background:var(--accent);color:white;}
+.theme-switch{
+  width:40px;height:20px;border-radius:20px;background:var(--accent);
+  position:relative;overflow:hidden;
+}
+.theme-switch::before{
+  content:"";
+  position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+  background:white;transition:transform .3s;
+}
+.theme-switch[data-theme="light"]::before{transform:translateX(20px);}
+.hero{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:3rem 1rem;text-align:center;
+}
+.hero h1{font-size:clamp(2rem,5vw,3rem);margin-bottom:.5rem;}
+.metrics{display:flex;gap:2rem;margin-top:1rem;}
+.metric{display:flex;flex-direction:column;align-items:center;}
+.metric span{font-size:1.5rem;font-weight:bold;}
+.features{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1.5rem;
+  padding:2rem 1rem;
+}
+.feature-card{
+  display:flex;flex-direction:column;gap:.5rem;align-items:center;
+  padding:1.5rem;transition:transform .3s;
+}
+.feature-card:hover{transform:scale(1.05);}
+.feature-card svg{width:48px;height:48px;}
+.workspace{
+  flex:1;display:flex;flex-direction:column;gap:1rem;padding:1rem;
+}
+.search-bar{
+  display:flex;gap:.5rem;
+}
+.search-bar input{flex:1;padding:.5rem;border-radius:9999px;border:1px solid var(--glass-border);}
+.search-bar button{background:var(--accent);color:white;border-radius:9999px;padding:.5rem 1rem;}
+.device-list{
+  display:flex;flex-direction:column;gap:.5rem;
+  max-height:calc(100vh - 200px);overflow-y:auto;
+}
+.device-card{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:.75rem 1rem;gap:.5rem;
+}
+.device-card button{background:var(--accent);color:white;border-radius:9999px;padding:.25rem .75rem;}
+.modal{
+  position:fixed;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.6);visibility:hidden;opacity:0;transition:opacity .3s;
+}
+.modal.show{visibility:visible;opacity:1;}
+.modal-content{
+  background:var(--glass-bg);backdrop-filter:blur(22px);border-radius:24px;padding:2rem;max-width:90%;max-height:90%;overflow:auto;
+}
+.toast-container{
+  position:fixed;bottom:1rem;right:1rem;display:flex;flex-direction:column;gap:.5rem;
+}
+.toast{
+  background:var(--accent);color:white;padding:.75rem 1rem;border-radius:9999px;
+  animation:fadein .3s,fadeout .3s .7s forwards;
+}
+@keyframes fadein{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+@keyframes fadeout{from{opacity:1;}to{opacity:0;}}
+footer{
+  text-align:center;padding:1rem;font-size:.875rem;
+}
+canvas#bubbleCanvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;}
+</style>
+</head>
+<body>
+<canvas id="bubbleCanvas"></canvas>
+<header class="navbar glass">
+  <div class="logo">LightCtrl</div>
+  <nav class="nav-links">
+    <button id="homeBtn">Home</button>
+    <button id="devicesBtn">Devices</button>
+    <button id="settingsBtn">Settings</button>
+  </nav>
+  <div class="theme-switch" id="themeSwitch" data-theme="dark"></div>
+</header>
+<main>
+  <section class="hero glass">
+    <h1>Bluetooth & WiFi Light Controller</h1>
+    <p>Seamlessly control your smart lights from your iPhone or PC.</p>
+    <div class="metrics">
+      <div class="metric"><span id="connectedCount">0</span> Connected</div>
+      <div class="metric"><span id="totalLights">0</span> Lights</div>
+    </div>
+  </section>
+  <section class="features glass">
+    <div class="feature-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12" y2="16"/></svg>
+      <div>Bluetooth</div>
+    </div>
+    <div class="feature-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h10v10H7z"/></svg>
+      <div>WiFi</div>
+    </div>
+    <div class="feature-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4"/><path d="M12 18v4"/><path d="M2 12h4"/><path d="M18 12h4"/></svg>
+      <div>Remote Control</div>
+    </div>
+    <div class="feature-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12"/><path d="M6 18L18 6"/></svg>
+      <div>Scheduling</div>
+    </div>
+  </section>
+  <section class="workspace glass">
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Search devices...">
+      <button id="addDeviceBtn">Add Device</button>
+    </div>
+    <div class="device-list" id="deviceList"></div>
+  </section>
+</main>
+<div class="modal" id="deviceModal">
+  <div class="modal-content">
+    <h2 id="modalTitle">Device Details</h2>
+    <p id="modalInfo"></p>
+    <div style="display:flex;gap:.5rem;margin-top:1rem;">
+      <button id="togglePowerBtn">Toggle Power</button>
+      <button id="brightnessBtn">Brightness</button>
+      <button id="colorBtn">Color</button>
+    </div>
+    <button style="margin-top:1rem;" id="closeModalBtn">Close</button>
+  </div>
+</div>
+<div class="toast-container" id="toastContainer"></div>
+<footer>© 2026 LightCtrl Inc. All rights reserved.</footer>
+<script>
+const themeSwitch=document.getElementById('themeSwitch');
+const body=document.body;
+themeSwitch.addEventListener('click',()=>{const newTheme=body.dataset.theme==='dark'?'light':'dark';body.dataset.theme=newTheme;themeSwitch.dataset.theme=newTheme;localStorage.setItem('theme',newTheme);});
+if(localStorage.getItem('theme')){body.dataset.theme=localStorage.getItem('theme');themeSwitch.dataset.theme=body.dataset.theme;}
+const addDeviceBtn=document.getElementById('addDeviceBtn');
+const deviceList=document.getElementById('deviceList');
+const searchInput=document.getElementById('searchInput');
+const connectedCount=document.getElementById('connectedCount');
+const totalLights=document.getElementById('totalLights');
+const deviceModal=document.getElementById('deviceModal');
+const modalTitle=document.getElementById('modalTitle');
+const modalInfo=document.getElementById('modalInfo');
+const togglePowerBtn=document.getElementById('togglePowerBtn');
+const brightnessBtn=document.getElementById('brightnessBtn');
+const colorBtn=document.getElementById('colorBtn');
+const closeModalBtn=document.getElementById('closeModalBtn');
+const toastContainer=document.getElementById('toastContainer');
+let devices=JSON.parse(localStorage.getItem('devices'))||[];
+function showToast(msg){const toast=document.createElement('div');toast.className='toast';toast.textContent=msg;toastContainer.appendChild(toast);setTimeout(()=>{toast.remove();},1000);}
+function updateMetrics(){connectedCount.textContent=devices.filter(d=>d.connected).length;totalLights.textContent=devices.reduce((acc,d)=>acc+(d.lights||0),0);}
+function renderDevices(){deviceList.innerHTML='';const filter=searchInput.value.toLowerCase();devices.filter(d=>d.name.toLowerCase().includes(filter)).forEach(d=>{const card=document.createElement('div');card.className='device-card';const info=document.createElement('div');info.textContent=d.name;const btn=document.createElement('button');btn.textContent='Details';btn.onclick=()=>openModal(d);card.append(info,btn);deviceList.appendChild(card);});}
+function openModal(device){modalTitle.textContent=device.name;modalInfo.textContent=`Status: ${device.connected?'Connected':'Disconnected'}\nLights: ${device.lights||0}`;deviceModal.classList.add('show');}
+function closeModal(){deviceModal.classList.remove('show');}
+closeModalBtn.onclick=closeModal;
+function togglePower(device){device.connected=!device.connected;showToast(`${device.name} ${device.connected?'connected':'disconnected'}`);localStorage.setItem('devices',JSON.stringify(devices));updateMetrics();renderDevices();}
+function adjustBrightness(device){const val=prompt('Brightness (0-100)',device.brightness||50);if(val!==null){device.brightness=Number(val);showToast(`Brightness set to ${val}%`);localStorage.setItem('devices',JSON.stringify(devices));}}
+function changeColor(device){const val=prompt('Color hex (e.g., #ff0000)',device.color||'#ffffff');if(val!==null){device.color=val;showToast(`Color changed`);localStorage.setItem('devices',JSON.stringify(devices));}}
+togglePowerBtn.onclick=()=>{const d=devices.find(d=>d.name===modalTitle.textContent);if(d)togglePower(d);}
+brightnessBtn.onclick=()=>{const d=devices.find(d=>d.name===modalTitle.textContent);if(d)adjustBrightness(d);}
+colorBtn.onclick=()=>{const d=devices.find(d=>d.name===modalTitle.textContent);if(d)changeColor(d);}
+addDeviceBtn.onclick=async()=>{try{const device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:['battery_service']});const newDev={name:device.name||'Unnamed',connected:true,lights:1,brightness:50,color:'#ffffff'};devices.push(newDev);localStorage.setItem('devices',JSON.stringify(devices));showToast(`Device ${newDev.name} added`);updateMetrics();renderDevices();}catch(err){showToast('No device selected');}}
+searchInput.oninput=renderDevices;
+renderDevices();updateMetrics();
+const canvas=document.getElementById('bubbleCanvas');
+const ctx=canvas.getContext('2d');
+let bubbles=[];
+function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+window.addEventListener('resize',resize);resize();
+function createBubble(){bubbles.push({x:Math.random()*canvas.width,y:canvas.height,r:Math.random()*20+10,vy:-Math.random()*2-0.5,alpha:Math.random()*0.5+0.5});}
+function animate(){ctx.clearRect(0,0,canvas.width,canvas.height);bubbles.forEach((b,i)=>{b.y+=b.vy;ctx.globalAlpha=b.alpha;ctx.fillStyle='rgba(255,255,255,0.3)';ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();if(b.y+b.r<0)bubbles.splice(i,1);});if(Math.random()<0.02)createBubble();requestAnimationFrame(animate);}
+animate();
+</script>
+<!-- MAX_FIREBASE_RUNTIME_BRIDGE -->
+<div id="max-fb-pill" style="position:fixed;right:12px;bottom:12px;z-index:99999;background:rgba(8,15,36,0.92);border:1px solid rgba(52,211,153,0.6);color:#6ee7b7;padding:7px 12px;border-radius:999px;font:700 11px/1.2 sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.45);cursor:pointer" onclick="window.MaxFirebase&&window.MaxFirebase.testPing()">⚡ Firebase: gen-lang-client-0386254036</div>
+<script>
+window.MaxFirebase = {
+  projectId: "gen-lang-client-0386254036",
+  appSlug: "app",
+  appName: "app",
+  bridgeUrl: "http://127.0.0.1:8765",
+  config: {"apiKey":"AIzaSyAcX8_lCVuZe5bRcFLn8jOIP1Lfu4vFo4Y","authDomain":"gen-lang-client-0386254036.firebaseapp.com","projectId":"gen-lang-client-0386254036","storageBucket":"gen-lang-client-0386254036.firebasestorage.app","messagingSenderId":"968442520468","appId":"1:968442520468:android:657d9387ad3e9461b0a581"},
+  async listRecords() {
+    const r = await fetch(this.bridgeUrl + "/api/firebase/records?app=" + encodeURIComponent(this.appSlug));
+    return r.ok ? (await r.json()).records || [] : [];
+  },
+  async saveRecord(title, content, category) {
+    const r = await fetch(this.bridgeUrl + "/api/firebase/records", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ appSlug: this.appSlug, appName: this.appName, title, content: content || "", category: category || "general" })
+    });
+    return r.ok ? await r.json() : null;
+  },
+  async testPing() {
+    try {
+      const r = await fetch(this.bridgeUrl + "/api/firebase/status");
+      const j = await r.json();
+      alert("Firebase Live Connected! Project: " + (j.projectId || this.projectId) + "\nUser: " + (j.email || "MAX Bridge"));
+    } catch (e) {
+      alert("Firebase Config Ready: " + this.projectId);
+    }
+  }
+};
+</script>
+</body>
+</html>
